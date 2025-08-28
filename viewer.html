@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Viewer</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: Arial, sans-serif;
+    background: #f4f4f4;
+    color: #333;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    height: 100vh;
+  }
+
+  .container {
+    display: flex;
+    width: 100%;
+    height: 100vh;
+    padding: 20px;
+    gap: 20px;
+  }
+
+  #pdfViewer, #imgViewer {
+    width: 75%;
+    height: 100%;
+    overflow-y: auto;
+    background: #fff;
+    border-radius: 12px;
+    padding: 15px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  }
+
+  #imgViewer img {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: auto;
+    border-radius: 8px;
+  }
+
+  #notesSection {
+    width: 25%;
+    height: 100%;
+    background: white;
+    border-radius: 12px;
+    padding: 15px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    display: flex;
+    flex-direction: column;
+  }
+
+  #notesSection h3 {
+    margin-top: 0;
+    font-size: 18px;
+    color: #222;
+  }
+
+  #bulletTextarea {
+    width: 100%;
+    flex: 1;
+    resize: none;
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font-family: Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-y: auto;
+    background: #fff;
+    color: #333;
+  }
+
+  canvas {
+    display: block;
+    margin: 0 auto 20px;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+  }
+
+  button {
+    margin-top: 10px;
+    padding: 8px 14px;
+    background: #28a745;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  /* File URL toggle */
+  #fileUrlContainer {
+    display: none;
+    margin: 10px 0;
+    padding: 6px 10px;
+    background: #f9f9f9;
+    color: #555;
+    font-size: 12px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    word-break: break-all;
+  }
+
+  .show-url-btn {
+    background: #007bff;
+    color: #fff;
+    font-size: 12px;
+    padding: 4px 8px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    margin-bottom: 8px;
+  }
+
+  /* 📱 Mobile Responsive */
+  @media (max-width: 768px) {
+    .container {
+      flex-direction: column;   /* stack up-down */
+      padding: 10px;
+      height: auto;
+    }
+
+    #pdfViewer, #imgViewer {
+      width: 100%;
+      height: 80vh;   /* viewer takes 80% height */
+    }
+
+    #notesSection {
+      width: 100%;
+      height: auto;
+      margin-top: 15px;
+    }
+  }
+
+  @media (max-width: 368px) {
+    .container {
+      flex-direction: column;   /* stack up-down */
+      padding: 10px;
+      height: auto;
+    }
+
+    #pdfViewer, #imgViewer {
+      width: 100%;
+      height: 80vh;   /* viewer takes 80% height */
+    }
+
+    #notesSection {
+      width: 100%;
+      height: auto;
+      margin-top: 15px;
+    }
+  }
+</style>
+
+</head>
+<body>
+
+  <div class="container">
+    <div id="pdfViewer"></div>
+    <div id="imgViewer" style="display: none;"></div>
+
+    <div id="notesSection">
+      <h3>📝 Short Notes</h3>
+      <textarea id="bulletTextarea" placeholder="• Write your notes point-wise here...">• </textarea>
+      <button onclick="saveNote()">💾 Save Note</button>
+    </div>
+  </div>
+  <script>
+  const textarea = document.getElementById("bulletTextarea");
+
+  // Auto insert bullet when pressing Enter
+  textarea.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault(); // Stop default new line
+      const cursorPos = textarea.selectionStart;
+      const text = textarea.value;
+      const before = text.substring(0, cursorPos);
+      const after = text.substring(cursorPos);
+      textarea.value = before + "\n• " + after;
+      textarea.selectionStart = textarea.selectionEnd = cursorPos + 3; // Move cursor
+    }
+  });
+
+  // Auto insert bullet after full stop and Enter
+  textarea.addEventListener("input", function () {
+    let lines = textarea.value.split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].trim() !== "" && !lines[i].trim().startsWith("•")) {
+        lines[i] = "• " + lines[i].trim();
+      }
+    }
+    textarea.value = lines.join("\n");
+  });
+
+ 
+</script>
+
+
+  <script>
+   
+    // Load document (PDF or image)
+const fileUrl = new URLSearchParams(location.search).get("fileUrl");
+
+const fileId = new URLSearchParams(location.search).get("id");
+const email = localStorage.getItem("email");
+const loggedIn = localStorage.getItem("loggedIn");
+const pdfViewer = document.getElementById("pdfViewer");
+const imgViewer = document.getElementById("imgViewer");
+const bulletTextarea = document.getElementById("bulletTextarea");
+
+// Load document (PDF or image)
+function loadDocument() {
+  if (!fileUrl) {
+    pdfViewer.innerHTML = `<p style='color:red;'>❌ No file URL found in localStorage.</p>`;
+    return;
+  }
+
+  // Display file URL above viewer
+const fullUrl = `http://localhost:5000/viewer.html?fileUrl=${fileUrl}&id=${fileId}`;
+
+const urlDisplay = `
+  <p style='color:green;'>
+    📄 File URL: <span id="fileUrlText" style="color:red;display:none; width:100px; overflow:hidden">${fullUrl}</span>
+    <button id="copyUrlBtn" style="margin-left:10px; padding:4px 8px; cursor:pointer;">📋 Copy</button>
+  </p>
+`;
+
+  if (fileUrl) {
+    pdfViewer.style.display = "block";
+    imgViewer.style.display = "none";
+    pdfViewer.innerHTML = urlDisplay;
+
+    const loadingTask = pdfjsLib.getDocument(fileUrl);
+    loadingTask.promise.then(pdf => {
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        pdf.getPage(pageNum).then(page => {
+          const canvas = document.createElement("canvas");
+          const context = canvas.getContext("2d");
+          const viewport = page.getViewport({ scale: 1.5 });
+          canvas.height = viewport.height;
+          canvas.width = viewport.width;
+          pdfViewer.appendChild(canvas);
+          page.render({ canvasContext: context, viewport });
+        });
+      }
+    }).catch(err => {
+      pdfViewer.innerHTML += `<p style='color:red;'>❌ Failed to load PDF: ${err.message}</p>`;
+    });
+  } else {
+    pdfViewer.innerHTML = `<p style='color:red;'>❌ Unsupported file type.</p>`;
+  }
+}
+
+// Call the loader on DOM ready
+window.addEventListener("DOMContentLoaded", loadDocument);
+
+//pdfViewer.innerHTML = urlDisplay;
+
+// Add copy functionality
+
+
+
+
+    // Save short note
+    function saveNote() {
+      const note = bulletTextarea.value;
+     if (loggedIn !== "true") {
+  alert("Please login to continue.");
+  window.location.href = "/login.html";
+  return;
+}
+
+      if (!email || !note.trim()) {
+        alert("Missing email, file ID or note!");
+        return;
+      }
+
+      fetch("/save-note", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, note }),
+      })
+        .then(res => res.json())
+        .then(data => {
+          if (data.success) {
+            alert("✅ Note saved successfully!");
+          } else {
+            alert("❌ Failed to save note.");
+          }
+        })
+        .catch(err => {
+          console.error("Error:", err);
+          alert("❌ Something went wrong.");
+        });
+    }
+
+    // Load saved note on page load
+    window.addEventListener("DOMContentLoaded", async () => {
+      if (!email) return;
+
+      try {
+        const res = await fetch(`/profile/upload?email=${email}`);
+        const files = await res.json();
+        const file = files.find(f => f._id === fileId);
+        if (file?.shortNote) {
+          bulletTextarea.value = file.shortNote;
+        }
+      } catch (err) {
+        console.error("Error loading saved note:", err);
+      }
+    });
+ 
+window.addEventListener("DOMContentLoaded", () => {
+  const copyBtn = document.getElementById("copyUrlBtn");
+  if (copyBtn) {
+    copyBtn.addEventListener("click", () => {
+      const urlText = document.getElementById("fileUrlText").innerText;
+      navigator.clipboard.writeText(urlText)
+        .then(() => alert("✅ URL copied to clipboard!"))
+        .catch(() => alert("❌ Failed to copy URL."));
+    });
+  }
+});
+
+ 
+ </script>
+
+</body>
+</html>

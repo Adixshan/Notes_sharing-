@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Login</title>
+  <style>
+    body {
+      background: linear-gradient(120deg, #0d0d0d, #1a1a1a);
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      color: #f0f0f0;
+    }
+
+    .login-container {
+      background-color: #1e1e1e;
+      padding: 30px 40px;
+      border-radius: 15px;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.7);
+      width: 320px;
+      text-align: center;
+    }
+
+    .login-container h2 {
+      margin-bottom: 20px;
+      color: #ffffff;
+    }
+
+    .login-container input {
+      width: 100%;
+      padding: 10px;
+      margin: 10px 0;
+      border: 1px solid #444;
+      border-radius: 8px;
+      font-size: 16px;
+      background-color: #2a2a2a;
+      color: white;
+    }
+
+    .login-container input::placeholder {
+      color: #aaa;
+    }
+
+    .login-container button {
+      width: 100%;
+      padding: 10px;
+      background-color: #ff6600;
+      color: white;
+      border: none;
+      font-size: 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 0.3s;
+      margin-top: 10px;
+      margin-left: 10px;
+    }
+
+    .login-container button:hover {
+      background-color: #e65c00;
+    }
+
+    .signup-redirect {
+      margin-top: 15px;
+      font-size: 14px;
+      color: #ccc;
+    }
+
+    .signup-redirect button {
+      background-color: #444;
+      margin-top: 5px;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+
+    .signup-redirect button:hover {
+      background-color: #666;
+    }
+
+    .message {
+      margin-top: 15px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-container">
+    <h2>Login</h2>
+    <form id="loginForm">
+      <input name="email" required type="email" placeholder="Email" />
+      <input name="password" type="password" required placeholder="Password" />
+      <button type="submit">Login</button>
+    </form>
+
+    <div class="signup-redirect">
+      Don’t have an account?
+      <br />
+      <button onclick="window.location.href='/signup.html'">Go to Signup</button>
+    </div>
+
+    <div class="message" id="messageBox"></div>
+  </div>
+
+  <script>
+    const messageBox = document.getElementById("messageBox");
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const email = loginForm.email.value.trim();
+      const password = loginForm.password.value;
+
+      try {
+        const res = await fetch("/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password })
+        });
+
+        const data = await res.json();
+        messageBox.textContent = data.message;
+
+        if (res.ok) {
+          messageBox.style.color = "white";
+          setTimeout(() => {
+            window.location.href = "/profile.html";
+          }, 1000);
+        } else {
+          messageBox.style.color = "red";
+        }
+      } catch (error) {
+        messageBox.textContent = "❌ Something went wrong.";
+        messageBox.style.color = "red";
+        console.error(error);
+      }
+    });
+  </script>
+</body>
+</html>
